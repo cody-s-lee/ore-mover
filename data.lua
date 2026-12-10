@@ -1,10 +1,4 @@
--- Layered like the first-party planners: a coloured tile with a dashed border,
--- the vanilla ore sprite, and a "move" arrow on top.
-local ICONS = {
-  { icon = "__ore-mover__/graphics/icons/tile.png", icon_size = 64 },
-  { icon = "__base__/graphics/icons/iron-ore.png", icon_size = 64, scale = 0.4, shift = { -3, 3 } },
-  { icon = "__ore-mover__/graphics/icons/arrow.png", icon_size = 64 },
-}
+local ICON = "__ore-mover__/graphics/icons/ore-mover.png"
 
 local function sel(modes, color, box)
   return {
@@ -21,7 +15,8 @@ data:extend({
   {
     type = "selection-tool",
     name = "ore-mover-planner",
-    icons = ICONS,
+    icon = ICON,
+    icon_size = 64,
     flags = { "only-in-cursor", "spawnable", "not-stackable" },
     hidden = true,
     stack_size = 1,
@@ -51,7 +46,7 @@ data:extend({
     order = "m[ore-mover]",
     action = "lua",
     associated_control_input = "ore-mover-give",
-    icons = ICONS,
-    small_icons = ICONS,
+    icons = { { icon = ICON, icon_size = 64, scale = 1 } },
+    small_icons = { { icon = ICON, icon_size = 64, scale = 1 } },
   },
 })

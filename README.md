@@ -7,7 +7,7 @@ Get the planner from the shortcut bar or with `Alt+M`.
 
 | Input | Action |
 |---|---|
-| Click / drag | **Source = whole patch** nearest the cursor, plus anything already shift-selected. Starts the destination preview. |
+| Click / drag | **Source = whole patch** nearest the cursor, plus anything already shift-selected. Starts the destination preview. If you have a shift-selection, a click **inside its bounding box** takes exactly that selection instead. |
 | Shift + click / drag | **Adds** the ore under the cursor / in the rectangle to the selection. Repeat as often as you like; the planner stays in your hand. |
 | `Alt+M` with the planner in hand | Done selecting: start the destination preview with what you have |
 | then | The cursor becomes a **blueprint preview** of the ore (R rotates, F/G flips). Left-click to place it and move the ore; Q drops it to cancel. The patch can overlap its own old position (it is lifted off the map while you aim). Red markers are other ore patches, water, lava or cliffs; Shift + click places it anyway. Where it overlaps other ore of the same type the amounts merge, a different type is left alone, and any tile that cannot be placed (different ore, water, cliffs) is destroyed. If you cancel (Q), the ore is put back exactly as it was. |

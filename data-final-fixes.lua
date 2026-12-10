@@ -73,7 +73,7 @@ end
 -- three reference points recover the placement transform (move / rotate / flip)
 for _, n in pairs({ "a", "b", "c" }) do
   for _, p in pairs(marker("ore-mover-anchor-" .. n, {}, EMPTY,
-                           "__ore-mover__/graphics/icons/tile.png", 64)) do
+                           "__ore-mover__/graphics/icons/ore-mover.png", 64)) do
     new[#new + 1] = p
   end
 end

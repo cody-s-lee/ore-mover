@@ -251,6 +251,17 @@ script.on_event(defines.events.on_player_selected_area, function(e)
   local cx = (e.area.left_top.x + e.area.right_bottom.x) / 2
   local cy = (e.area.left_top.y + e.area.right_bottom.y) / 2
 
+  -- A click inside the bounding box of a pending Shift-selection takes that selection
+  -- as it is, instead of picking up whatever patch lies under the cursor.
+  local d = pdata(e.player_index)
+  local src = d.source
+  if src and not d.previewing and src.surface_index == e.surface.index
+     and cx >= src.ax + src.minx - 0.5 and cx <= src.ax + src.maxx + 0.5
+     and cy >= src.ay + src.miny - 0.5 and cy <= src.ay + src.maxy + 0.5 then
+    start_preview(player, d)
+    return
+  end
+
   local candidates = e.entities
   if not next(candidates) then -- a bare click can land between selection boxes
     candidates = e.surface.find_entities_filtered{
