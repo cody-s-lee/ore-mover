@@ -19,10 +19,10 @@ data:extend({
     flags = { "only-in-cursor", "spawnable", "not-stackable" },
     hidden = true,
     stack_size = 1,
-    -- drag: rectangle source
-    select = sel("any-entity", { r = 0.2, g = 0.9, b = 0.3, a = 0.3 }, "entity"),
-    -- shift + click/drag: pick a whole patch as source
-    alt_select = sel("any-entity", { r = 0.3, g = 0.7, b = 1.0, a = 0.3 }, "pair"),
+    -- click / drag: pick the whole patch under the cursor as source
+    select = sel("any-entity", { r = 0.3, g = 0.7, b = 1.0, a = 0.3 }, "pair"),
+    -- shift + click/drag: rectangle source
+    alt_select = sel("any-entity", { r = 0.2, g = 0.9, b = 0.3, a = 0.3 }, "entity"),
   },
   {
     type = "custom-input",

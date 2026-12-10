@@ -189,13 +189,15 @@ local function set_source(player, surface, entities, picked_patch)
   start_preview(player, d)
 end
 
-script.on_event(defines.events.on_player_selected_area, function(e)
+-- shift + drag: everything in the rectangle
+script.on_event(defines.events.on_player_alt_selected_area, function(e)
   if e.item ~= PLANNER then return end
   local player = game.get_player(e.player_index)
   set_source(player, e.surface, e.entities, false)
 end)
 
-script.on_event(defines.events.on_player_alt_selected_area, function(e)
+-- plain click / drag: the whole patch nearest the centre of the selection
+script.on_event(defines.events.on_player_selected_area, function(e)
   if e.item ~= PLANNER then return end
   local player = game.get_player(e.player_index)
   local cx = (e.area.left_top.x + e.area.right_bottom.x) / 2

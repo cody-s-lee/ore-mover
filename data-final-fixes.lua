@@ -52,8 +52,9 @@ for _, res in pairs(data.raw["resource"]) do
     picture = { filename = res.icon or "__core__/graphics/empty.png",
                 width = res.icon_size or 64, height = res.icon_size or 64, scale = 0.5 }
   end
-  -- same collision layer as resources: water / other ore show up red
-  for _, p in pairs(marker("ore-mover-ghost-" .. res.name, { resource = true }, picture,
+  -- Only water blocks the preview (red). Not the resource layer: the patch must be
+  -- able to overlap itself, and perform_move lifts the source before placing.
+  for _, p in pairs(marker("ore-mover-ghost-" .. res.name, { water_tile = true }, picture,
                            res.icon or "__base__/graphics/icons/iron-ore.png", res.icon_size or 64)) do
     new[#new + 1] = p
   end
