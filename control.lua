@@ -41,6 +41,8 @@ local function reset(d)
   destroy_all(d.src_renders)
   d.src_renders = {}
   d.source = nil
+  d.picked = nil
+  d.previewing = false
 end
 
 local function tile_center(v) return math.floor(v) + 0.5 end
@@ -145,15 +147,26 @@ local function highlight_source(player, d)
   }
 end
 
-local function set_source(player, surface, entities, picked_patch)
+-- Builds the source from `entities`. With `additive`, or when a Shift-selection is
+-- still pending, they are added to what was already picked on this surface.
+-- `start` = begin the destination preview now; otherwise keep collecting.
+local function set_source(player, surface, entities, picked_patch, additive, start)
   local d = pdata(player.index)
+  local prior = (d.picked and d.source and not d.previewing
+                 and d.source.surface_index == surface.index) and d.picked or nil
   reset(d)
 
   local limit = setting("ore-mover-max-tiles")
-  local list = {}
-  for _, e in pairs(entities) do
-    if e.valid and e.type == "resource" then list[#list + 1] = e end
+  local list, seen = {}, {}
+  local function add(e)
+    if not (e.valid and e.type == "resource") then return end
+    local k = e.name .. ":" .. key(e.position.x, e.position.y)
+    if seen[k] then return end
+    seen[k] = true
+    list[#list + 1] = e
   end
+  for _, e in pairs(prior or {}) do add(e) end
+  for _, e in pairs(entities) do add(e) end
   if #list == 0 then
     player.print({ "ore-mover.nothing-selected" })
     return
@@ -184,16 +197,21 @@ local function set_source(player, surface, entities, picked_patch)
     }
   end
   d.source = src
+  d.picked = list
   highlight_source(player, d)
-  player.print({ picked_patch and "ore-mover.source-patch" or "ore-mover.source-rect", #list })
-  start_preview(player, d)
+  if start then
+    player.print({ picked_patch and "ore-mover.source-patch" or "ore-mover.source-rect", #list })
+    start_preview(player, d)
+  else
+    player.print({ "ore-mover.source-added", #list })
+  end
 end
 
--- shift + drag: everything in the rectangle
+-- shift + click / drag: add everything selected to the pending source
 script.on_event(defines.events.on_player_alt_selected_area, function(e)
   if e.item ~= PLANNER then return end
   local player = game.get_player(e.player_index)
-  set_source(player, e.surface, e.entities, false)
+  set_source(player, e.surface, e.entities, false, true, false)
 end)
 
 -- plain click / drag: the whole patch nearest the centre of the selection
@@ -222,7 +240,7 @@ script.on_event(defines.events.on_player_selected_area, function(e)
     player.print({ "ore-mover.nothing-selected" })
     return
   end
-  set_source(player, e.surface, flood_patch(e.surface, seed, setting("ore-mover-max-tiles") + 1), true)
+  set_source(player, e.surface, flood_patch(e.surface, seed, setting("ore-mover-max-tiles") + 1), true, false, true)
 end)
 
 ---------------------------------------------------------------------------
@@ -384,6 +402,14 @@ end)
 ---------------------------------------------------------------------------
 
 local function give_from_input(player)
+  local d = pdata(player.index)
+  local stack = player.cursor_stack
+  -- holding the planner with a Shift-selection pending: Alt+M confirms it
+  if d.source and not d.previewing and stack and stack.valid_for_read and stack.name == PLANNER then
+    start_preview(player, d)
+    player.print({ "ore-mover.source-rect", #d.picked })
+    return
+  end
   give_planner(player)
 end
 
