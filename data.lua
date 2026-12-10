@@ -21,23 +21,14 @@ data:extend({
     stack_size = 1,
     -- drag: rectangle source
     select = sel("any-entity", { r = 0.2, g = 0.9, b = 0.3, a = 0.3 }, "entity"),
-    -- shift + click: choose destination (shows a preview)
-    alt_select = sel("nothing", { r = 1.0, g = 0.8, b = 0.2, a = 0.3 }, "copy"),
-    -- ctrl + click/drag: pick a whole patch as source
-    reverse_select = sel("any-entity", { r = 0.3, g = 0.7, b = 1.0, a = 0.3 }, "pair"),
+    -- shift + click/drag: pick a whole patch as source
+    alt_select = sel("any-entity", { r = 0.3, g = 0.7, b = 1.0, a = 0.3 }, "pair"),
   },
   {
     type = "custom-input",
     name = "ore-mover-give",
     key_sequence = "ALT + M",
     consuming = "game-only",
-    action = "lua",
-  },
-  {
-    type = "custom-input",
-    name = "ore-mover-confirm",
-    key_sequence = "CONTROL + ENTER",
-    consuming = "none",
     action = "lua",
   },
   {

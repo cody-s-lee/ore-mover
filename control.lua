@@ -1,11 +1,12 @@
 -- Ore Mover
---  * select  (drag)        : source = every resource inside the rectangle
---  * reverse (ctrl + drag) : source = the whole patch under the cursor
---  * alt     (shift+click) : destination; draws a preview, click the same tile
---                            again (or Ctrl+Enter) to confirm.
+--  * select  (drag)         : source = every resource inside the rectangle
+--  * alt     (shift+click)  : source = the whole patch under the cursor
+--  Once a source is chosen the cursor turns into a blueprint of the ore, so the
+--  game previews exactly where it lands; placing the blueprint moves the ore.
 
 local PLANNER = "ore-mover-planner"
 local MAX_PREVIEW_SPRITES = 2500
+local MAX_BLUEPRINT_ENTITIES = 3000
 
 ---------------------------------------------------------------------------
 -- helpers
@@ -165,6 +166,7 @@ local function set_source(player, surface, entities, picked_patch)
   d.source = src
   highlight_source(player, d)
   player.print({ picked_patch and "ore-mover.source-patch" or "ore-mover.source-rect", #list })
+  start_preview(player, d)
 end
 
 script.on_event(defines.events.on_player_selected_area, function(e)
@@ -173,7 +175,7 @@ script.on_event(defines.events.on_player_selected_area, function(e)
   set_source(player, e.surface, e.entities, false)
 end)
 
-script.on_event(defines.events.on_player_reverse_selected_area, function(e)
+script.on_event(defines.events.on_player_alt_selected_area, function(e)
   if e.item ~= PLANNER then return end
   local player = game.get_player(e.player_index)
   local cx = (e.area.left_top.x + e.area.right_bottom.x) / 2
@@ -202,90 +204,49 @@ script.on_event(defines.events.on_player_reverse_selected_area, function(e)
 end)
 
 ---------------------------------------------------------------------------
--- destination preview
+-- destination preview: a blueprint in the cursor
 ---------------------------------------------------------------------------
 
--- Returns blocked-flag per record and counts.
-local function evaluate(surface, src, dx, dy)
-  local own = {}
-  for _, r in pairs(src.records) do
-    own[key(src.ax + r.ox, src.ay + r.oy)] = true
-  end
-  local blocked, nblocked = {}, 0
-  for i, r in ipairs(src.records) do
-    local x, y = dx + r.ox, dy + r.oy
-    local bad = false
-    if not own[key(x, y)] then
-      local existing = surface.find_entities_filtered{
-        position = { x, y }, radius = 0.25, type = "resource", limit = 1,
-      }[1]
-      if existing then
-        bad = existing.name ~= r.name
-      else
-        bad = not surface.can_place_entity{ name = r.name, position = { x, y } }
-      end
-    end
-    if bad then blocked[i] = true; nblocked = nblocked + 1 end
-  end
-  return blocked, nblocked
+local function is_preview(stack)
+  return stack and stack.valid_for_read and stack.is_blueprint and stack.label == "ore-mover"
 end
 
-local function draw_preview(player, d)
-  destroy_all(d.preview_renders)
-  d.preview_renders = {}
-  local src, dest = d.source, d.dest
-  local surface = game.get_surface(src.surface_index)
-  local blocked, nblocked = evaluate(surface, src, dest.x, dest.y)
-  local dist = math.sqrt((dest.x - src.ax) ^ 2 + (dest.y - src.ay) ^ 2)
-  local eff = efficiency(dist)
-  local out = d.preview_renders
-  local step = math.max(1, math.ceil(#src.records / MAX_PREVIEW_SPRITES))
+local function give_planner(player)
+  local d = pdata(player.index)
+  d.switching = true
+  player.clear_cursor()
+  local stack = player.cursor_stack
+  if stack then stack.set_stack{ name = PLANNER, count = 1 } end
+  d.switching = false
+end
 
+local function start_preview(player, d)
+  local src = d.source
+  local entities = {
+    { entity_number = 1, name = "ore-mover-anchor-a", position = { 0.5, 0.5 } },
+    { entity_number = 2, name = "ore-mover-anchor-b", position = { 1.5, 0.5 } },
+    { entity_number = 3, name = "ore-mover-anchor-c", position = { 0.5, 1.5 } },
+  }
+  local step = math.max(1, math.ceil(#src.records / MAX_BLUEPRINT_ENTITIES))
   for i = 1, #src.records, step do
     local r = src.records[i]
-    local x, y = dest.x + r.ox, dest.y + r.oy
-    if blocked[i] then
-      out[#out + 1] = rendering.draw_rectangle{
-        color = { r = 0.9, g = 0.1, b = 0.1, a = 0.5 }, filled = true,
-        left_top = { x - 0.5, y - 0.5 }, right_bottom = { x + 0.5, y + 0.5 },
-        surface = surface, players = { player },
-      }
-    else
-      local spr = sprite_for(r.name)
-      if spr then
-        out[#out + 1] = rendering.draw_sprite{
-          sprite = spr, target = { x, y }, surface = surface,
-          x_scale = 0.5, y_scale = 0.5,
-          tint = { r = 1, g = 1, b = 1, a = 0.8 }, players = { player },
-        }
-      else
-        out[#out + 1] = rendering.draw_circle{
-          color = { r = 0.9, g = 0.8, b = 0.2, a = 0.7 }, filled = true, radius = 0.35,
-          target = { x, y }, surface = surface, players = { player },
-        }
-      end
-    end
+    entities[#entities + 1] = {
+      entity_number = #entities + 1,
+      name = "ore-mover-ghost-" .. r.name,
+      position = { 0.5 + r.ox, 0.5 + r.oy },
+    }
   end
-
-  out[#out + 1] = rendering.draw_rectangle{
-    color = nblocked > 0 and { r = 1, g = 0.5, b = 0.1, a = 1 } or { r = 0.3, g = 1, b = 0.3, a = 1 },
-    width = 2,
-    left_top = { dest.x + src.minx - 0.5, dest.y + src.miny - 0.5 },
-    right_bottom = { dest.x + src.maxx + 0.5, dest.y + src.maxy + 0.5 },
-    surface = surface, players = { player },
-  }
-  out[#out + 1] = rendering.draw_line{
-    color = { r = 1, g = 1, b = 1, a = 0.6 }, width = 2, dash_length = 0.5, gap_length = 0.5,
-    from = { src.ax, src.ay }, to = { dest.x, dest.y },
-    surface = surface, players = { player },
-  }
-  out[#out + 1] = rendering.draw_text{
-    text = { "ore-mover.preview-label", #src.records - nblocked, nblocked,
-             string.format("%.0f", dist), string.format("%.0f", eff * 100) },
-    target = { dest.x, dest.y + src.miny - 2.5 },
-    surface = surface, players = { player },
-    color = { r = 1, g = 1, b = 1 }, scale = 1.2, alignment = "center",
-  }
+  d.switching = true
+  player.clear_cursor()
+  local stack = player.cursor_stack
+  if stack then
+    stack.set_stack{ name = "blueprint" }
+    stack.set_blueprint_entities(entities)
+    stack.label = "ore-mover"
+    player.cursor_stack_temporary = true
+    d.previewing = true
+  end
+  d.switching = false
 end
 
 ---------------------------------------------------------------------------
@@ -308,17 +269,17 @@ local function place(surface, name, x, y, amount, initial)
   return ent ~= nil
 end
 
-local function confirm(player)
-  local d = pdata(player.index)
-  local src, dest = d.source, d.dest
-  if not (src and dest) then
-    player.print({ "ore-mover.no-source" })
-    return
-  end
+-- `m` = { a = {x,y}, b = {x,y}, c = {x,y} }: where the three reference ghosts landed.
+local function perform_move(player, d, m)
+  local src = d.source
   local surface = game.get_surface(src.surface_index)
   if not surface then reset(d); return end
 
-  local dist = math.sqrt((dest.x - src.ax) ^ 2 + (dest.y - src.ay) ^ 2)
+  local bx, by = m.b.x - m.a.x, m.b.y - m.a.y
+  local cx, cy = m.c.x - m.a.x, m.c.y - m.a.y
+  -- anchor ghost A sits on record offset (0,0); B / C give the rotated / flipped axes
+  local dax, day = m.a.x, m.a.y
+  local dist = math.sqrt((dax - src.ax) ^ 2 + (day - src.ay) ^ 2)
   local eff = efficiency(dist)
 
   -- phase 1: lift everything off the map
@@ -340,7 +301,9 @@ local function confirm(player)
   for _, r in ipairs(lifted) do
     local amount = math.max(1, math.floor(r.amount * eff + 0.5))
     local initial = r.initial and math.max(1, math.floor(r.initial * eff + 0.5)) or nil
-    if place(surface, r.name, dest.x + r.ox, dest.y + r.oy, amount, initial) then
+    local x = dax + r.ox * bx + r.oy * cx
+    local y = day + r.ox * by + r.oy * cy
+    if place(surface, r.name, x, y, amount, initial) then
       moved = moved + 1
     else
       blocked = blocked + 1
@@ -354,64 +317,77 @@ local function confirm(player)
   player.print({ "ore-mover.moved", moved, string.format("%.1f", eff * 100), blocked, lost })
 end
 
-script.on_event(defines.events.on_player_alt_selected_area, function(e)
-  if e.item ~= PLANNER then return end
-  local player = game.get_player(e.player_index)
-  local d = pdata(e.player_index)
-  if not d.source then
-    player.print({ "ore-mover.no-source" })
-    return
+-- The ghosts only exist to read their positions; delete them right away.
+script.on_event(defines.events.on_built_entity, function(e)
+  local ghost = e.entity
+  if not (ghost and ghost.valid) then return end
+  local n = ghost.ghost_name and ghost.ghost_name:match("^ore%-mover%-anchor%-(%a)$")
+  if n then
+    local d = pdata(e.player_index)
+    d.ghosts = d.ghosts or {}
+    d.ghosts[n] = { x = ghost.position.x, y = ghost.position.y }
+    d.ghost_surface = ghost.surface.index
+    storage.builds = storage.builds or {}
+    storage.builds[e.player_index] = true
+    ghost.destroy()
+  elseif ghost.ghost_name and ghost.ghost_name:find("^ore%-mover%-ghost%-") then
+    ghost.destroy()
   end
-  if e.surface.index ~= d.source.surface_index then
-    player.print({ "ore-mover.wrong-surface" })
-    return
-  end
-  local x = tile_center((e.area.left_top.x + e.area.right_bottom.x) / 2)
-  local y = tile_center((e.area.left_top.y + e.area.right_bottom.y) / 2)
-  if d.dest and d.dest.x == x and d.dest.y == y then
-    confirm(player) -- same tile twice = confirm
-    return
-  end
-  d.dest = { x = x, y = y }
-  draw_preview(player, d)
-end)
+end, { { filter = "ghost" } })
 
-script.on_event("ore-mover-confirm", function(e)
-  local player = game.get_player(e.player_index)
-  local stack = player.cursor_stack
-  if stack and stack.valid_for_read and stack.name == PLANNER then confirm(player) end
+-- Next tick every ghost of that click has been created: do the move.
+script.on_event(defines.events.on_tick, function()
+  local builds = storage.builds
+  if not builds or not next(builds) then return end
+  storage.builds = {}
+  for index in pairs(builds) do
+    local player = game.get_player(index)
+    local d = storage.players and storage.players[index]
+    if player and d and d.source then
+      local g = d.ghosts
+      d.ghosts = nil
+      if g and g.a and g.b and g.c then
+        if d.ghost_surface == d.source.surface_index then
+          d.previewing = false
+          perform_move(player, d, g)
+          give_planner(player)
+        else
+          player.print({ "ore-mover.wrong-surface" })
+        end
+      end
+    end
+  end
 end)
 
 ---------------------------------------------------------------------------
 -- giving the planner / lifecycle
 ---------------------------------------------------------------------------
 
-local function give_planner(player)
+local function give_from_input(player)
   if not planner_available(player) then
     player.print({ "ore-mover.not-available" })
     return
   end
-  player.clear_cursor()
-  local stack = player.cursor_stack
-  if stack then stack.set_stack{ name = PLANNER, count = 1 } end
+  give_planner(player)
 end
 
 script.on_event("ore-mover-give", function(e)
-  give_planner(game.get_player(e.player_index))
+  give_from_input(game.get_player(e.player_index))
 end)
 
 script.on_event(defines.events.on_lua_shortcut, function(e)
   if e.prototype_name == "ore-mover-planner" then
-    give_planner(game.get_player(e.player_index))
+    give_from_input(game.get_player(e.player_index))
   end
 end)
 
--- Dropping the planner cancels any pending move.
+-- Dropping both the planner and the preview blueprint cancels a pending move.
 script.on_event(defines.events.on_player_cursor_stack_changed, function(e)
   local d = storage.players and storage.players[e.player_index]
-  if not d or not d.source then return end
+  if not d or d.switching or not d.source then return end
   local stack = game.get_player(e.player_index).cursor_stack
-  if not (stack and stack.valid_for_read and stack.name == PLANNER) then reset(d) end
+  if stack and stack.valid_for_read and (stack.name == PLANNER or is_preview(stack)) then return end
+  reset(d)
 end)
 
 script.on_event(defines.events.on_player_removed, function(e)
