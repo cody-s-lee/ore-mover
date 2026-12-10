@@ -1,7 +1,6 @@
 # Ore Mover
 
 A from-scratch rebuild of Omnimatter Move (Factorio 2.x): a planner that moves resource patches (ores / oil).
-Unlocked by the rocket silo technology (or always, via a map setting).
 
 ## Use
 Get the planner from the shortcut bar or with `Alt+M`.

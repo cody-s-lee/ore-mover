@@ -47,12 +47,6 @@ local function key(x, y) return math.floor(x) .. ":" .. math.floor(y) end
 
 local function setting(name) return settings.global[name].value end
 
-local function planner_available(player)
-  if setting("ore-mover-always-enabled") then return true end
-  local tech = player.force.technologies["rocket-silo"]
-  return tech ~= nil and tech.researched
-end
-
 local function efficiency(dist)
   if not setting("ore-mover-loss-enabled") then return 1 end
   return 1 / (1 + dist / setting("ore-mover-tile-cost"))
@@ -386,10 +380,6 @@ end)
 ---------------------------------------------------------------------------
 
 local function give_from_input(player)
-  if not planner_available(player) then
-    player.print({ "ore-mover.not-available" })
-    return
-  end
   give_planner(player)
 end
 
@@ -417,22 +407,9 @@ script.on_event(defines.events.on_player_removed, function(e)
   if d then reset(d); storage.players[e.player_index] = nil end
 end)
 
-local function refresh_shortcuts()
-  for _, player in pairs(game.players) do
-    player.set_shortcut_available(PLANNER, planner_available(player))
-  end
-end
-
-script.on_event(defines.events.on_research_finished, refresh_shortcuts)
-script.on_event(defines.events.on_player_created, refresh_shortcuts)
-script.on_event(defines.events.on_technology_effects_reset, refresh_shortcuts)
-script.on_event(defines.events.on_runtime_mod_setting_changed, refresh_shortcuts)
-
 script.on_init(function()
   storage.players = {}
-  refresh_shortcuts()
 end)
 script.on_configuration_changed(function()
   storage.players = storage.players or {}
-  refresh_shortcuts()
 end)

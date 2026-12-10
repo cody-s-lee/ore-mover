@@ -1,13 +1,6 @@
 data:extend({
   {
     type = "bool-setting",
-    name = "ore-mover-always-enabled",
-    setting_type = "runtime-global",
-    default_value = false,
-    order = "a",
-  },
-  {
-    type = "bool-setting",
     name = "ore-mover-loss-enabled",
     setting_type = "runtime-global",
     default_value = true,

@@ -38,7 +38,6 @@ data:extend({
     order = "m[ore-mover]",
     action = "lua",
     associated_control_input = "ore-mover-give",
-    technology_to_unlock = "rocket-silo",
     icons = { { icon = ICON, icon_size = 64, scale = 1 } },
     small_icons = { { icon = ICON, icon_size = 64, scale = 1 } },
   },
