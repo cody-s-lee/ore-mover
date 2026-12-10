@@ -33,7 +33,7 @@ data:extend({
   {
     type = "custom-input",
     name = "ore-mover-undo",
-    key_sequence = "ALT + Z",
+    key_sequence = "CONTROL + ALT + M",
     consuming = "game-only",
     action = "lua",
   },
