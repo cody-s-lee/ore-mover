@@ -98,14 +98,38 @@ local function flood_patch(surface, seed, limit)
   return queue
 end
 
+-- Records to draw when there are too many to show all of them: the exterior
+-- rim of the shape (tiles with an empty 4-neighbour), thinned evenly if the
+-- rim alone is still over `cap`. Holes inside a patch count as rim as well.
+local function preview_subset(src, cap)
+  local records = src.records
+  if #records <= cap then return records end
+  if not src.rim then
+    local occupied = {}
+    for _, r in ipairs(records) do occupied[key(r.ox, r.oy)] = true end
+    local rim = {}
+    for _, r in ipairs(records) do
+      local x, y = r.ox, r.oy
+      if not (occupied[key(x + 1, y)] and occupied[key(x - 1, y)]
+          and occupied[key(x, y + 1)] and occupied[key(x, y - 1)]) then
+        rim[#rim + 1] = r
+      end
+    end
+    src.rim = rim
+  end
+  local rim = src.rim
+  if #rim <= cap then return rim end
+  local out, step = {}, #rim / cap
+  for i = 0, cap - 1 do out[#out + 1] = rim[math.floor(i * step) + 1] end
+  return out
+end
+
 local function highlight_source(player, d)
   destroy_all(d.src_renders)
   d.src_renders = {}
   local src = d.source
   local surface = game.get_surface(src.surface_index)
-  local step = math.max(1, math.ceil(#src.records / MAX_PREVIEW_SPRITES))
-  for i = 1, #src.records, step do
-    local r = src.records[i]
+  for _, r in ipairs(preview_subset(src, MAX_PREVIEW_SPRITES)) do
     d.src_renders[#d.src_renders + 1] = rendering.draw_rectangle{
       color = { r = 0.1, g = 0.6, b = 0.9, a = 0.35 },
       filled = true,
@@ -227,9 +251,7 @@ local function start_preview(player, d)
     { entity_number = 2, name = "ore-mover-anchor-b", position = { 1.5, 0.5 } },
     { entity_number = 3, name = "ore-mover-anchor-c", position = { 0.5, 1.5 } },
   }
-  local step = math.max(1, math.ceil(#src.records / MAX_BLUEPRINT_ENTITIES))
-  for i = 1, #src.records, step do
-    local r = src.records[i]
+  for _, r in ipairs(preview_subset(src, MAX_BLUEPRINT_ENTITIES)) do
     entities[#entities + 1] = {
       entity_number = #entities + 1,
       name = "ore-mover-ghost-" .. r.name,
