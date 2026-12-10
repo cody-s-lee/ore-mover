@@ -347,21 +347,14 @@ local function perform_move(player, d, m)
     if not r.gone then lifted[#lifted + 1] = r end
   end
 
-  -- put it down at the destination; put back whatever does not fit
-  local moved, blocked, lost = 0, 0, 0
+  -- Put it down at the destination. Tiles that cannot go there (a Shift-forced overlap
+  -- with different ore, water, a cliff...) are discarded, not put back.
   for _, r in ipairs(lifted) do
     local amount = math.max(1, math.floor(r.amount * eff + 0.5))
     local initial = r.initial and math.max(1, math.floor(r.initial * eff + 0.5)) or nil
     local x = dax + r.ox * bx + r.oy * cx
     local y = day + r.ox * by + r.oy * cy
-    if place(surface, r.name, x, y, amount, initial) then
-      moved = moved + 1
-    else
-      blocked = blocked + 1
-      if not place(surface, r.name, r.x, r.y, r.amount, r.initial) then
-        lost = lost + 1
-      end
-    end
+    place(surface, r.name, x, y, amount, initial)
   end
 
   d.lifted = false -- consumed: do not restore it on reset
