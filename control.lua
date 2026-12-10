@@ -196,15 +196,35 @@ local function set_source(player, surface, entities, picked_patch, additive, sta
 
   local limit = setting("ore-mover-max-tiles")
   local list, seen = {}, {}
+  local function ekey(e) return e.name .. ":" .. key(e.position.x, e.position.y) end
   local function add(e)
     if not (e.valid and e.type == "resource") then return end
-    local k = e.name .. ":" .. key(e.position.x, e.position.y)
+    local k = ekey(e)
     if seen[k] then return end
     seen[k] = true
     list[#list + 1] = e
   end
-  for _, e in pairs(prior or {}) do add(e) end
-  for _, e in pairs(entities) do add(e) end
+  -- Shift-selecting only things that are already selected un-selects them.
+  local unselect
+  if additive and prior then
+    local have = {}
+    for _, e in pairs(prior) do if e.valid then have[ekey(e)] = true end end
+    local n = 0
+    unselect = {}
+    for _, e in pairs(entities) do
+      if e.valid and e.type == "resource" then
+        n = n + 1
+        if have[ekey(e)] then unselect[ekey(e)] = true else unselect = nil; break end
+      end
+    end
+    if n == 0 then unselect = nil end
+  end
+  for _, e in pairs(prior or {}) do
+    if not (unselect and e.valid and unselect[ekey(e)]) then add(e) end
+  end
+  if not unselect then
+    for _, e in pairs(entities) do add(e) end
+  end
   if #list == 0 then return end
   if #list > limit then
     for i = #list, limit + 1, -1 do list[i] = nil end

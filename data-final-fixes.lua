@@ -11,7 +11,8 @@ local function first_sheet(t, depth)
   return nil
 end
 
-local function marker(name, mask, picture, icon, icon_size)
+local function marker(name, mask, picture, icon, icon_size, half)
+  half = half or 0.4
   return {
     {
       type = "simple-entity-with-owner",
@@ -19,8 +20,8 @@ local function marker(name, mask, picture, icon, icon_size)
       icon = icon, icon_size = icon_size,
       flags = { "placeable-neutral", "player-creation", "not-on-map" },
       hidden = true,
-      collision_box = { { -0.4, -0.4 }, { 0.4, 0.4 } },
-      selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
+      collision_box = { { -half, -half }, { half, half } },
+      selection_box = { { -half - 0.1, -half - 0.1 }, { half + 0.1, half + 0.1 } },
       collision_mask = { layers = mask },
       picture = picture,
       placeable_by = { item = name, count = 1 },
@@ -61,11 +62,17 @@ for _, res in pairs(data.raw["resource"]) do
     picture = { filename = res.icon or "__core__/graphics/empty.png",
                 width = res.icon_size or 64, height = res.icon_size or 64, scale = 0.5 }
   end
+  -- Big resources (oil, geysers, vents: about 3x3) get a marker as big as they are.
+  local half = 0.4
+  for _, c in pairs(res.collision_box or {}) do
+    for _, v in pairs(c) do half = math.max(half, math.abs(v)) end
+  end
+
   -- Blocked (red) by other ore, water / lava tiles and cliffs; not by trees or buildings,
   -- which share the water_tile layer. The source patch does not block its own preview
   -- because control.lua lifts it off the map while the preview is up.
   for _, p in pairs(marker("ore-mover-ghost-" .. res.name, { resource = true, doodad = true, ore_mover_cliff = true }, picture,
-                           res.icon or "__base__/graphics/icons/iron-ore.png", res.icon_size or 64)) do
+                           res.icon or "__base__/graphics/icons/iron-ore.png", res.icon_size or 64, half)) do
     new[#new + 1] = p
   end
 end
