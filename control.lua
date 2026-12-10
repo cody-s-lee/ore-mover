@@ -8,6 +8,8 @@ local PLANNER = "ore-mover-planner"
 local MAX_PREVIEW_SPRITES = 2500
 local MAX_BLUEPRINT_ENTITIES = 3000
 
+local start_preview -- defined below; used by set_source
+
 ---------------------------------------------------------------------------
 -- helpers
 ---------------------------------------------------------------------------
@@ -238,7 +240,7 @@ local function give_planner(player)
   d.switching = false
 end
 
-local function start_preview(player, d)
+function start_preview(player, d)
   local src = d.source
   local entities = {
     { entity_number = 1, name = "ore-mover-anchor-a", position = { 0.5, 0.5 } },
