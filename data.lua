@@ -1,4 +1,4 @@
-local ICON = "__base__/graphics/icons/iron-ore.png"
+local ICON = "__ore-mover__/graphics/icons/ore-mover.png"
 
 local function sel(modes, color, box)
   return {
@@ -11,6 +11,7 @@ local function sel(modes, color, box)
 end
 
 data:extend({
+  { type = "collision-layer", name = "ore_mover_cliff" },
   {
     type = "selection-tool",
     name = "ore-mover-planner",

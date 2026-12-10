@@ -10,7 +10,7 @@ Get the planner from the shortcut bar or with `Alt+M`.
 | Click / drag | **Source = whole patch** nearest the cursor, plus anything already shift-selected. Starts the destination preview. |
 | Shift + click / drag | **Adds** the ore under the cursor / in the rectangle to the selection. Repeat as often as you like; the planner stays in your hand. |
 | `Alt+M` with the planner in hand | Done selecting: start the destination preview with what you have |
-| then | The cursor becomes a **blueprint preview** of the ore (R rotates, F/G flips). Left-click to place it and move the ore; Q drops it to cancel. Red markers are water. The destination may overlap the source patch; ore of a different type at the destination stays where it is and the tile is skipped. |
+| then | The cursor becomes a **blueprint preview** of the ore (R rotates, F/G flips). Left-click to place it and move the ore; Q drops it to cancel. Red markers are water, lava or cliffs. The destination may overlap the source patch; ore of a different type at the destination stays where it is, and cliff tiles are skipped. |
 
 Yield kept is `1 / (1 + distance / tile-cost)` (default tile cost 5000, can be disabled).
 Tiles that cannot be placed at the destination stay where they were. 

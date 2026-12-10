@@ -36,6 +36,15 @@ local function marker(name, mask, picture, icon, icon_size)
   }
 end
 
+-- Cliffs get a private collision layer so the preview markers can be blocked by them
+-- without also being blocked by trees or buildings (which share every other layer).
+local mask_util = require("__core__/lualib/collision-mask-util")
+for _, cliff in pairs(data.raw["cliff"] or {}) do
+  local mask = mask_util.get_mask(cliff)
+  mask.layers.ore_mover_cliff = true
+  cliff.collision_mask = mask
+end
+
 local EMPTY = { filename = "__core__/graphics/empty.png", width = 1, height = 1 }
 local new = {}
 
@@ -52,9 +61,9 @@ for _, res in pairs(data.raw["resource"]) do
     picture = { filename = res.icon or "__core__/graphics/empty.png",
                 width = res.icon_size or 64, height = res.icon_size or 64, scale = 0.5 }
   end
-  -- Only water blocks the preview (red). Not the resource layer: the patch must be
+  -- Only water-like tiles block the preview (red): the doodad layer is carried by water/lava tiles but not by trees or buildings. Not the resource layer: the patch must be
   -- able to overlap itself, and perform_move lifts the source before placing.
-  for _, p in pairs(marker("ore-mover-ghost-" .. res.name, { water_tile = true }, picture,
+  for _, p in pairs(marker("ore-mover-ghost-" .. res.name, { doodad = true, ore_mover_cliff = true }, picture,
                            res.icon or "__base__/graphics/icons/iron-ore.png", res.icon_size or 64)) do
     new[#new + 1] = p
   end
@@ -63,7 +72,7 @@ end
 -- three reference points recover the placement transform (move / rotate / flip)
 for _, n in pairs({ "a", "b", "c" }) do
   for _, p in pairs(marker("ore-mover-anchor-" .. n, {}, EMPTY,
-                           "__base__/graphics/icons/iron-ore.png", 64)) do
+                           "__ore-mover__/graphics/icons/ore-mover.png", 64)) do
     new[#new + 1] = p
   end
 end

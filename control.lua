@@ -167,12 +167,8 @@ local function set_source(player, surface, entities, picked_patch, additive, sta
   end
   for _, e in pairs(prior or {}) do add(e) end
   for _, e in pairs(entities) do add(e) end
-  if #list == 0 then
-    player.print({ "ore-mover.nothing-selected" })
-    return
-  end
+  if #list == 0 then return end
   if #list > limit then
-    player.print({ "ore-mover.too-large", limit })
     for i = #list, limit + 1, -1 do list[i] = nil end
   end
 
@@ -199,12 +195,7 @@ local function set_source(player, surface, entities, picked_patch, additive, sta
   d.source = src
   d.picked = list
   highlight_source(player, d)
-  if start then
-    player.print({ picked_patch and "ore-mover.source-patch" or "ore-mover.source-rect", #list })
-    start_preview(player, d)
-  else
-    player.print({ "ore-mover.source-added", #list })
-  end
+  if start then start_preview(player, d) end
 end
 
 -- shift + click / drag: add everything selected to the pending source
@@ -236,10 +227,7 @@ script.on_event(defines.events.on_player_selected_area, function(e)
       if not best or dd < best then seed, best = ent, dd end
     end
   end
-  if not seed then
-    player.print({ "ore-mover.nothing-selected" })
-    return
-  end
+  if not seed then return end
   set_source(player, e.surface, flood_patch(e.surface, seed, setting("ore-mover-max-tiles") + 1), true, false, true)
 end)
 
@@ -301,6 +289,9 @@ local function place(surface, name, x, y, amount, initial)
     return true
   end
   if not surface.can_place_entity{ name = name, position = { x, y } } then return false end
+  if surface.count_entities_filtered{
+    area = { { x - 0.5, y - 0.5 }, { x + 0.5, y + 0.5 } }, type = "cliff", limit = 1,
+  } > 0 then return false end
   local ent = surface.create_entity{
     name = name, position = { x, y }, amount = amount, initial_amount = initial,
   }
@@ -352,7 +343,6 @@ local function perform_move(player, d, m)
   end
 
   reset(d)
-  player.print({ "ore-mover.moved", moved, string.format("%.1f", eff * 100), blocked, lost })
 end
 
 -- The ghosts only exist to read their positions; delete them right away.
@@ -389,8 +379,6 @@ script.on_event(defines.events.on_tick, function()
           d.previewing = false
           perform_move(player, d, g)
           give_planner(player)
-        else
-          player.print({ "ore-mover.wrong-surface" })
         end
       end
     end
@@ -407,7 +395,6 @@ local function give_from_input(player)
   -- holding the planner with a Shift-selection pending: Alt+M confirms it
   if d.source and not d.previewing and stack and stack.valid_for_read and stack.name == PLANNER then
     start_preview(player, d)
-    player.print({ "ore-mover.source-rect", #d.picked })
     return
   end
   give_planner(player)
