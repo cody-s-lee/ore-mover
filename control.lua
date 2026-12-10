@@ -37,6 +37,28 @@ local function clear_preview(d)
   d.dest = nil
 end
 
+-- Put one resource tile down. Same-name ore already there is merged into; anything else
+-- (other ore, water, a cliff) refuses. Returns "merged" / "created" / false.
+-- (create_entity alone would happily stack a second resource on the same tile.)
+local function place(surface, name, x, y, amount, initial)
+  local existing = surface.find_entities_filtered{
+    position = { x, y }, radius = 0.25, type = "resource", limit = 1,
+  }[1]
+  if existing then
+    if existing.name ~= name then return false end
+    existing.amount = existing.amount + amount
+    return "merged"
+  end
+  if not surface.can_place_entity{ name = name, position = { x, y } } then return false end
+  if surface.count_entities_filtered{
+    area = { { x - 0.5, y - 0.5 }, { x + 0.5, y + 0.5 } }, type = "cliff", limit = 1,
+  } > 0 then return false end
+  local ent = surface.create_entity{
+    name = name, position = { x, y }, amount = amount, initial_amount = initial,
+  }
+  return ent ~= nil and "created"
+end
+
 -- While the destination preview is up the source ore is lifted off the map (otherwise
 -- it would block its own preview). Cancelling puts it back exactly as it was.
 local function restore_lifted(d)
@@ -46,9 +68,7 @@ local function restore_lifted(d)
   if not surface then return end
   for _, r in ipairs(src.records) do
     if not r.gone then
-      surface.create_entity{
-        name = r.name, position = { r.x, r.y }, amount = r.amount, initial_amount = r.initial,
-      }
+      place(surface, r.name, r.x, r.y, r.amount, r.initial)
     end
   end
 end
@@ -310,24 +330,6 @@ end
 -- performing the move
 ---------------------------------------------------------------------------
 
-local function place(surface, name, x, y, amount, initial)
-  local existing = surface.find_entities_filtered{
-    position = { x, y }, radius = 0.25, type = "resource", limit = 1,
-  }[1]
-  if existing then
-    if existing.name ~= name then return false end
-    existing.amount = existing.amount + amount
-    return "merged"
-  end
-  if not surface.can_place_entity{ name = name, position = { x, y } } then return false end
-  if surface.count_entities_filtered{
-    area = { { x - 0.5, y - 0.5 }, { x + 0.5, y + 0.5 } }, type = "cliff", limit = 1,
-  } > 0 then return false end
-  local ent = surface.create_entity{
-    name = name, position = { x, y }, amount = amount, initial_amount = initial,
-  }
-  return ent ~= nil and "created"
-end
 
 -- `m` = { a = {x,y}, b = {x,y}, c = {x,y} }: where the three reference ghosts landed.
 local function perform_move(player, d, m)
