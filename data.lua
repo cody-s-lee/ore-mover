@@ -32,6 +32,13 @@ data:extend({
   },
   {
     type = "custom-input",
+    name = "ore-mover-undo",
+    key_sequence = "ALT + Z",
+    consuming = "game-only",
+    action = "lua",
+  },
+  {
+    type = "custom-input",
     name = "ore-mover-give",
     key_sequence = "ALT + M",
     consuming = "game-only",

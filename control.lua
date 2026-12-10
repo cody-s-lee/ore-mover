@@ -7,6 +7,7 @@
 local PLANNER = "ore-mover-planner"
 local MAX_PREVIEW_SPRITES = 2500
 local MAX_BLUEPRINT_ENTITIES = 3000
+local MAX_UNDO = 10 -- moves remembered per player
 
 local start_preview -- defined below; used by set_source
 
@@ -316,7 +317,7 @@ local function place(surface, name, x, y, amount, initial)
   if existing then
     if existing.name ~= name then return false end
     existing.amount = existing.amount + amount
-    return true
+    return "merged"
   end
   if not surface.can_place_entity{ name = name, position = { x, y } } then return false end
   if surface.count_entities_filtered{
@@ -325,7 +326,7 @@ local function place(surface, name, x, y, amount, initial)
   local ent = surface.create_entity{
     name = name, position = { x, y }, amount = amount, initial_amount = initial,
   }
-  return ent ~= nil
+  return ent ~= nil and "created"
 end
 
 -- `m` = { a = {x,y}, b = {x,y}, c = {x,y} }: where the three reference ghosts landed.
@@ -349,16 +350,57 @@ local function perform_move(player, d, m)
 
   -- Put it down at the destination. Tiles that cannot go there (a Shift-forced overlap
   -- with different ore, water, a cliff...) are discarded, not put back.
+  -- Everything needed to reverse it is kept for undo (see undo_move).
+  local record = { surface_index = surface.index, tiles = {} }
   for _, r in ipairs(lifted) do
     local amount = math.max(1, math.floor(r.amount * eff + 0.5))
     local initial = r.initial and math.max(1, math.floor(r.initial * eff + 0.5)) or nil
     local x = dax + r.ox * bx + r.oy * cx
     local y = day + r.ox * by + r.oy * cy
-    place(surface, r.name, x, y, amount, initial)
+    record.tiles[#record.tiles + 1] = {
+      name = r.name, sx = r.x, sy = r.y, samount = r.amount, sinitial = r.initial,
+      dx = x, dy = y, dadded = amount, dplaced = place(surface, r.name, x, y, amount, initial),
+    }
   end
+  storage.undo = storage.undo or {}
+  local history = storage.undo[player.index] or {}
+  storage.undo[player.index] = history
+  history[#history + 1] = record
+  if #history > MAX_UNDO then table.remove(history, 1) end
 
   d.lifted = false -- consumed: do not restore it on reset
   reset(d)
+end
+
+-- Reverses the player's latest move: takes back what was added at the destination
+-- (ore mined in the meantime is simply gone) and puts the source tiles back with their
+-- original amounts, including the ones that had been discarded.
+local function undo_move(player)
+  local d = pdata(player.index)
+  if d.source then -- a pending selection / preview is abandoned first
+    d.switching = true
+    if is_preview(player.cursor_stack) then player.clear_cursor() end
+    reset(d)
+    d.switching = false
+  end
+  local history = storage.undo and storage.undo[player.index]
+  local record = history and table.remove(history)
+  if not record then return end
+  local surface = game.get_surface(record.surface_index)
+  if not surface then return end
+  for _, t in ipairs(record.tiles) do
+    if t.dplaced then
+      local e = surface.find_entities_filtered{
+        position = { t.dx, t.dy }, radius = 0.25, type = "resource", name = t.name, limit = 1,
+      }[1]
+      if e then
+        if e.amount > t.dadded then e.amount = e.amount - t.dadded else e.destroy() end
+      end
+    end
+  end
+  for _, t in ipairs(record.tiles) do
+    place(surface, t.name, t.sx, t.sy, t.samount, t.sinitial)
+  end
 end
 
 -- The ghosts only exist to read their positions; delete them right away.
@@ -416,6 +458,10 @@ local function give_from_input(player)
   give_planner(player)
 end
 
+script.on_event("ore-mover-undo", function(e)
+  undo_move(game.get_player(e.player_index))
+end)
+
 script.on_event("ore-mover-give", function(e)
   give_from_input(game.get_player(e.player_index))
 end)
@@ -437,6 +483,7 @@ end)
 
 script.on_event(defines.events.on_player_removed, function(e)
   local d = storage.players and storage.players[e.player_index]
+  if storage.undo then storage.undo[e.player_index] = nil end
   if d then reset(d); storage.players[e.player_index] = nil end
 end)
 

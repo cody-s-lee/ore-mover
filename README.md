@@ -12,6 +12,8 @@ Get the planner from the shortcut bar or with `Alt+M`.
 | `Alt+M` with the planner in hand | Done selecting: start the destination preview with what you have |
 | then | The cursor becomes a **blueprint preview** of the ore (R rotates, F/G flips). Left-click to place it and move the ore; Q drops it to cancel. The patch can overlap its own old position (it is lifted off the map while you aim). Red markers are other ore patches, water, lava or cliffs; Shift + click places it anyway. Where it overlaps other ore of the same type the amounts merge, a different type is left alone, and any tile that cannot be placed (different ore, water, cliffs) is destroyed. If you cancel (Q), the ore is put back exactly as it was. |
 
+`Alt+Z` undoes your latest move (the last 10 are remembered). It takes back what was added at the destination and restores the source tiles with their original amounts, including tiles that had been destroyed. Ore mined from the moved patch in the meantime is not brought back. This is the mod's own undo, separate from Factorio's `Ctrl+Z`, which mods cannot add entries to.
+
 Yield kept is `1 / (1 + distance / tile-cost)` (default tile cost 5000, can be disabled).
 Tiles that cannot be placed at the destination are destroyed. 
 ## Install
