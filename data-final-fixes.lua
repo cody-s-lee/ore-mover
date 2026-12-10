@@ -61,9 +61,10 @@ for _, res in pairs(data.raw["resource"]) do
     picture = { filename = res.icon or "__core__/graphics/empty.png",
                 width = res.icon_size or 64, height = res.icon_size or 64, scale = 0.5 }
   end
-  -- Only water-like tiles block the preview (red): the doodad layer is carried by water/lava tiles but not by trees or buildings. Not the resource layer: the patch must be
-  -- able to overlap itself, and perform_move lifts the source before placing.
-  for _, p in pairs(marker("ore-mover-ghost-" .. res.name, { doodad = true, ore_mover_cliff = true }, picture,
+  -- Blocked (red) by other ore, water / lava tiles and cliffs; not by trees or buildings,
+  -- which share the water_tile layer. The source patch does not block its own preview
+  -- because control.lua lifts it off the map while the preview is up.
+  for _, p in pairs(marker("ore-mover-ghost-" .. res.name, { resource = true, doodad = true, ore_mover_cliff = true }, picture,
                            res.icon or "__base__/graphics/icons/iron-ore.png", res.icon_size or 64)) do
     new[#new + 1] = p
   end
@@ -72,7 +73,7 @@ end
 -- three reference points recover the placement transform (move / rotate / flip)
 for _, n in pairs({ "a", "b", "c" }) do
   for _, p in pairs(marker("ore-mover-anchor-" .. n, {}, EMPTY,
-                           "__ore-mover__/graphics/icons/ore-mover.png", 64)) do
+                           "__ore-mover__/graphics/icons/tile.png", 64)) do
     new[#new + 1] = p
   end
 end

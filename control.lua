@@ -36,7 +36,24 @@ local function clear_preview(d)
   d.dest = nil
 end
 
+-- While the destination preview is up the source ore is lifted off the map (otherwise
+-- it would block its own preview). Cancelling puts it back exactly as it was.
+local function restore_lifted(d)
+  local src = d.source
+  d.lifted = false
+  local surface = src and game.get_surface(src.surface_index)
+  if not surface then return end
+  for _, r in ipairs(src.records) do
+    if not r.gone then
+      surface.create_entity{
+        name = r.name, position = { r.x, r.y }, amount = r.amount, initial_amount = r.initial,
+      }
+    end
+  end
+end
+
 local function reset(d)
+  if d.lifted then restore_lifted(d) end
   clear_preview(d)
   destroy_all(d.src_renders)
   d.src_renders = {}
@@ -189,6 +206,7 @@ local function set_source(player, surface, entities, picked_patch, additive, sta
   for _, e in pairs(list) do
     src.records[#src.records + 1] = {
       entity = e, name = e.name,
+      x = e.position.x, y = e.position.y,
       ox = e.position.x - ax, oy = e.position.y - ay,
     }
   end
@@ -266,6 +284,18 @@ function start_preview(player, d)
   player.clear_cursor()
   local stack = player.cursor_stack
   if stack then
+    if not d.lifted then
+      for _, r in ipairs(src.records) do
+        local e = r.entity
+        if e.valid then
+          r.amount, r.initial = e.amount, e.initial_amount
+          e.destroy()
+        else
+          r.gone = true
+        end
+      end
+      d.lifted = true
+    end
     stack.set_stack{ name = "blueprint" }
     stack.set_blueprint_entities(entities)
     stack.label = "ore-mover"
@@ -311,21 +341,13 @@ local function perform_move(player, d, m)
   local dist = math.sqrt((dax - src.ax) ^ 2 + (day - src.ay) ^ 2)
   local eff = efficiency(dist)
 
-  -- phase 1: lift everything off the map
+  -- the source was lifted off the map when the preview started (see start_preview)
   local lifted = {}
   for _, r in ipairs(src.records) do
-    local e = r.entity
-    if e.valid then
-      lifted[#lifted + 1] = {
-        name = r.name, ox = r.ox, oy = r.oy,
-        x = e.position.x, y = e.position.y,
-        amount = e.amount, initial = e.initial_amount,
-      }
-      e.destroy()
-    end
+    if not r.gone then lifted[#lifted + 1] = r end
   end
 
-  -- phase 2: put it down at the destination; put back whatever does not fit
+  -- put it down at the destination; put back whatever does not fit
   local moved, blocked, lost = 0, 0, 0
   for _, r in ipairs(lifted) do
     local amount = math.max(1, math.floor(r.amount * eff + 0.5))
@@ -342,6 +364,7 @@ local function perform_move(player, d, m)
     end
   end
 
+  d.lifted = false -- consumed: do not restore it on reset
   reset(d)
 end
 
