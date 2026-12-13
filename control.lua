@@ -37,6 +37,23 @@ local function clear_preview(d)
   d.dest = nil
 end
 
+-- Drills only scan for ore when built or when their target runs out, so ore created under
+-- an idle drill is never noticed ("no minable resources"). Hand the drill the new ore.
+local function wake_drills(surface, ore)
+  local p = ore.position
+  for _, drill in pairs(surface.find_entities_filtered{
+    position = p, radius = 10, type = "mining-drill",
+  }) do
+    local r = drill.prototype.mining_drill_radius
+    if r and math.abs(drill.position.x - p.x) <= r and math.abs(drill.position.y - p.y) <= r then
+      local target = drill.mining_target
+      if not (target and target.valid) then
+        pcall(function() drill.mining_target = ore end)
+      end
+    end
+  end
+end
+
 -- Put one resource tile down. Same-name ore already there is merged into; anything else
 -- (other ore, water, a cliff) refuses. Returns "merged" / "created" / false.
 -- (create_entity alone would happily stack a second resource on the same tile.)
@@ -56,7 +73,9 @@ local function place(surface, name, x, y, amount, initial)
   local ent = surface.create_entity{
     name = name, position = { x, y }, amount = amount, initial_amount = initial,
   }
-  return ent ~= nil and "created"
+  if not ent then return false end
+  wake_drills(surface, ent)
+  return "created"
 end
 
 -- While the destination preview is up the source ore is lifted off the map (otherwise
